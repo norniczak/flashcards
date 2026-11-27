@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e6b58">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flashcards">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Steinzeit Flashcards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one big card in the middle of a stone-grey desk; counters above, the whole deck as chips below. */
+:root{
+  --bg:#e9ece8; --surface:#ffffff; --ink:#1b2220; --muted:#5b6561; --line:#d3d8d3;
+  --accent:#1e6b58; --accent-ink:#ffffff; --again:#a8601d;
+  --der:#2b63a8; --die:#b03a2b; --das:#2c7f49;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --shadow:0 1px 2px rgba(20,30,26,.06), 0 12px 32px rgba(20,30,26,.10);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131816; --surface:#1c2320; --ink:#e7ece9; --muted:#9ba6a1; --line:#2e3834;
+    --accent:#4db495; --accent-ink:#0d1a15; --again:#e3a25c;
+    --der:#7fb0ee; --die:#f08a7a; --das:#7fd09c;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 12px 32px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131816; --surface:#1c2320; --ink:#e7ece9; --muted:#9ba6a1; --line:#2e3834;
+  --accent:#4db495; --accent-ink:#0d1a15; --again:#e3a25c;
+  --der:#7fb0ee; --die:#f08a7a; --das:#7fd09c;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 12px 32px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+.wrap{max-width:860px;margin:0 auto;padding:28px 20px 48px;display:grid;gap:22px}
+header{display:grid;gap:6px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--muted);margin:0}
+.stats{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.stat{display:flex;align-items:baseline;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 14px}
+.stat b{font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums}
+.stat.k b{color:var(--accent)} .stat.a b{color:var(--again)}
+.bar{flex:1 1 160px;height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:flex;min-width:120px}
+.bar i{display:block;height:100%}
+.bar .k{background:var(--accent)} .bar .a{background:var(--again)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;color:var(--ink);padding:7px 12px;font:inherit;font-size:15px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+select,.btn{font:inherit;font-size:15px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer}
+.btn:hover,select:hover,.seg button:hover{border-color:var(--muted)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+label.ctl{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:15px}
+.stage{display:grid;gap:14px;justify-items:center}
+#cardHost{width:100%;max-width:560px}
+.pos{color:var(--muted);font-variant-numeric:tabular-nums;font-size:15px}
+.card{width:100%;max-width:560px;height:340px;perspective:1400px;cursor:pointer;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left}
+.inner{display:block;position:relative;width:100%;height:100%;transition:transform .5s cubic-bezier(.3,.7,.2,1);transform-style:preserve-3d}
+.card.flipped .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:26px 28px;display:flex;flex-direction:column;overflow:hidden}
+.face.back{transform:rotateY(180deg);overflow-y:auto}
+.face .edge{position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--line)}
+.face .edge.know{background:var(--accent)} .face .edge.again{background:var(--again)}
+.tag{display:inline-block;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.front .main{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px}
+.word{display:block;font-family:var(--display);font-weight:700;font-size:clamp(30px,6vw,46px);line-height:1.1;overflow-wrap:anywhere}
+.art{font-weight:500}
+.art.der{color:var(--der)} .art.die{color:var(--die)} .art.das{color:var(--das)}
+.plural{display:block;color:var(--muted);font-size:18px}
+.meaning-big{display:block;font-family:var(--display);font-weight:500;font-size:clamp(24px,4.6vw,34px);line-height:1.15}
+.flipnote{display:block;color:var(--muted);font-size:14px;text-align:center}
+.back .h2{display:block;margin:4px 0 2px;font-family:var(--display);font-weight:700;font-size:28px;line-height:1.15}
+.back .meta{display:block;color:var(--muted);font-size:15px;margin:0 0 10px}
+.back .m{display:block;font-size:20px;margin:0 0 6px}
+.note{display:block;font-size:15px;color:var(--muted);margin:0 0 10px}
+.quote{display:block;border-left:3px solid var(--accent);padding:6px 0 6px 12px;margin:8px 0 0;font-style:italic}
+.quote mark{background:transparent;color:var(--accent);font-weight:600;font-style:normal}
+.quote .src{display:flex;gap:10px;align-items:center;font-style:normal;font-size:14px;color:var(--muted);margin-top:4px}
+.quote a{color:var(--accent)}
+.noquote{display:block;color:var(--muted);font-size:15px;margin-top:8px}
+.qstat{display:block;margin-top:8px;font-size:14px;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.btn.again{border-color:var(--again);color:var(--again)}
+.btn.know{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.again[aria-pressed="true"]{background:var(--again);color:var(--surface)}
+.keys{color:var(--muted);font-size:13px;text-align:center}
+.keys kbd{font-family:var(--body);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--surface)}
+.empty{max-width:560px;width:100%;height:340px;display:grid;place-items:center;text-align:center;border:1px dashed var(--line);border-radius:18px;color:var(--muted);padding:20px}
+section.deck h3{font-family:var(--display);font-size:20px;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer}
+.chip.know{border-color:var(--accent);color:var(--accent)}
+.chip.again{border-color:var(--again);color:var(--again)}
+.chip.cur{outline:2px solid var(--ink);outline-offset:1px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin:0 0 10px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle;border:1px solid var(--line);background:var(--surface)}
+.legend .lk::before{background:var(--accent);border-color:var(--accent)} .legend .la::before{background:var(--again);border-color:var(--again)}
+.sync{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:15px;color:var(--muted)}
+.sync .btn{color:var(--ink)}
+.sync .msg.err{color:var(--die)}
+.new-badge{display:inline-block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-ink);background:var(--accent);border-radius:99px;padding:0 8px;margin-left:6px;vertical-align:middle}
+.wrap{padding-left:max(20px, env(safe-area-inset-left));padding-right:max(20px, env(safe-area-inset-right));padding-top:max(28px, env(safe-area-inset-top))}
+.card{touch-action:pan-y;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.opts summary{display:none}
+.swipehint{display:none;color:var(--muted);font-size:13px;text-align:center}
+@media (max-width:600px){
+  body{font-size:16px}
+  h1{font-size:26px}
+  header .sub{display:none}
+  header{gap:4px}
+  .sync{font-size:13px}
+  .stats{gap:6px;flex-wrap:nowrap}
+  .stat{padding:2px 10px;font-size:14px;white-space:nowrap}
+  .stat b{font-size:16px}
+  .stats .bar{display:none}
+  .opts summary{display:block;cursor:pointer;color:var(--muted);font-size:14px;padding:4px 0;list-style:none}
+  .opts summary::before{content:"▸ ";} .opts[open] summary::before{content:"▾ ";}
+  .opts[open] .controls{margin-top:8px}
+  .wrap{gap:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .card,.empty{height:min(58vh,440px);max-width:none}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .controls .seg{grid-column:1 / -1}
+  .controls .seg button{flex:1;padding:10px}
+  .controls label.ctl{flex-direction:column;align-items:stretch;gap:2px;font-size:13px}
+  .controls select,.controls .btn{width:100%;padding:10px}
+  .keys{display:none}
+  .swipehint{display:block}
+  .actions{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);padding:10px max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));display:grid;grid-template-columns:52px 1fr 1fr 52px;gap:8px}
+  .actions .btn{padding:12px 6px;font-size:16px}
+  #prev,#next{font-size:0}
+  #prev::before{content:"←";font-size:20px} #next::before{content:"→";font-size:20px}
+}
+@media (prefers-reduced-motion: reduce){ .inner{transition:none} }
+@media (max-width:480px){ .card,.empty{height:380px} .face{padding:22px 20px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Steinzeit Flashcards</h1>
+    <p class="sub">The <span id="total">105</span> words you marked in your video about early human history. Tap a card to flip it, swipe for the next one.</p>
+    <div class="sync">
+      <button type="button" class="btn" id="update">Update from my sheet</button>
+      <span class="msg" id="syncMsg" role="status">Words from 26 Nov 2026.</span>
+    </div>
+  </header>
+
+  <div class="stats" aria-live="polite">
+    <div class="stat k"><b id="nk">0</b> known</div>
+    <div class="stat a"><b id="na">0</b> practise again</div>
+    <div class="stat"><b id="nn">105</b> new</div>
+    <div class="bar" aria-hidden="true"><i class="k" id="bk"></i><i class="a" id="ba"></i></div>
+  </div>
+
+  <details class="opts" id="opts" open>
+  <summary>Options: front side, filters, shuffle</summary>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Front of the card">
+      <button type="button" id="frontDe" aria-pressed="true">Deutsch first</button>
+      <button type="button" id="frontEn" aria-pressed="false">English first</button>
+    </div>
+    <label class="ctl" for="ftype">Words
+      <select id="ftype">
+        <option value="all">All</option>
+        <option value="noun">Nouns</option>
+        <option value="verb">Verbs</option>
+        <option value="adj">Adjectives &amp; adverbs</option>
+      </select>
+    </label>
+    <label class="ctl" for="fstatus">Show
+      <select id="fstatus">
+        <option value="all">All cards</option>
+        <option value="new">New only</option>
+        <option value="again">Practise again</option>
+        <option value="know">Known</option>
+        <option value="todo">Not known yet</option>
+      </select>
+    </label>
+    <button type="button" class="btn" id="shuffle">Shuffle</button>
+    <button type="button" class="btn" id="order">Video order</button>
+    <button type="button" class="btn" id="reset">Reset marks</button>
+  </div>
+  </details>
+
+  <div class="stage">
+    <div class="pos" id="pos"></div>
+    <div id="cardHost"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="prev">← Previous</button>
+      <button type="button" class="btn again" id="markAgain">Practise again</button>
+      <button type="button" class="btn know" id="markKnow">I know it</button>
+      <button type="button" class="btn" id="next">Next →</button>
+    </div>
+    <div class="swipehint">Tap the card to flip · swipe left or right for the next card</div>
+    <div class="keys"><kbd>Space</kbd> flip · <kbd>←</kbd> <kbd>→</kbd> move · <kbd>1</kbd> practise again · <kbd>2</kbd> I know it</div>
+  </div>
+
+  <section class="deck" aria-labelledby="deckh">
+    <h3 id="deckh">All words</h3>
+    <div class="legend"><span>new</span><span class="la">practise again</span><span class="lk">known</span></div>
+    <div class="chips" id="chips"></div>
+  </section>
+</div>
+
+<script>
+const SNAPSHOT = [{"w": "Bruchteil", "a": "der", "pl": "-e", "t": "noun", "m": "fraction, small part", "ts": "0:00", "sec": 0, "s": "Du hast keine Ahnung von der Menschheitsgeschichte, denn wir kennen nur einen Bruchteil davon.", "hl": ["Bruchteil"], "n": "", "q": [0, 1]}, {"w": "rascheln", "a": "", "pl": "", "t": "verb", "m": "to rustle", "ts": "0:14", "sec": 14, "s": "Unsichtbar wie der Wind, der Blätter rascheln lässt.", "hl": ["rascheln"], "n": "", "q": [1, 0]}, {"w": "spurlos", "a": "", "pl": "", "t": "adjective", "m": "without a trace", "ts": "0:17", "sec": 17, "s": "Das wichtigste Kapitel unserer Geschichte ist fast spurlos verschwunden, für immer.", "hl": ["spurlos"], "n": "", "q": null}, {"w": "verschwinden", "a": "", "pl": "", "t": "verb", "m": "to disappear, to vanish", "ts": "0:17", "sec": 17, "s": "Das wichtigste Kapitel unserer Geschichte ist fast spurlos verschwunden, für immer.", "hl": ["verschwunden"], "n": "Perfekt: ist verschwunden", "q": null}, {"w": "entstanden aus", "a": "", "pl": "", "t": "verb", "m": "arisen from (entstehen aus = to arise from)", "ts": "0:23", "sec": 23, "s": "Wir sehen nur die Welt, die daraus entstanden ist.", "hl": ["entstanden"], "n": "Base form: entstehen aus + Dativ", "q": null}, {"w": "Auswirkung", "a": "die", "pl": "-en", "t": "noun", "m": "effect, impact", "ts": "0:10", "sec": 10, "s": "Wir sehen nur die Auswirkungen ihrer Existenz.", "hl": ["Auswirkungen"], "n": "", "q": null}, {"w": "Vorfahr", "a": "der", "pl": "-en", "t": "noun", "m": "ancestor", "ts": "0:26", "sec": 26, "s": "Damals, als unsere Vorfahren einen gewaltigen Wandel durchmachten,", "hl": ["Vorfahren"], "n": "", "q": null}, {"w": "gewaltig", "a": "", "pl": "", "t": "adjective", "m": "enormous, huge, tremendous", "ts": "0:26", "sec": 26, "s": "Damals, als unsere Vorfahren einen gewaltigen Wandel durchmachten,", "hl": ["gewaltigen"], "n": "", "q": null}, {"w": "Wandel", "a": "der", "pl": "no plural", "t": "noun", "m": "change, transformation", "ts": "0:26", "sec": 26, "s": "Damals, als unsere Vorfahren einen gewaltigen Wandel durchmachten,", "hl": ["Wandel"], "n": "", "q": [1, 0]}, {"w": "durchmachen", "a": "", "pl": "", "t": "verb", "m": "to go through, to experience", "ts": "0:26", "sec": 26, "s": "Damals, als unsere Vorfahren einen gewaltigen Wandel durchmachten,", "hl": ["durchmachten"], "n": "separable: Sie machten einen Wandel durch.", "q": [0, 1]}, {"w": "Aufzeichnung", "a": "die", "pl": "-en", "t": "noun", "m": "record, written record", "ts": "0:35", "sec": 35, "s": "Wir haben keine Aufzeichnungen, keine Augenzeugenberichte, keine Namen.", "hl": ["Aufzeichnungen"], "n": "", "q": null}, {"w": "Augenzeugenbericht", "a": "der", "pl": "-e", "t": "noun", "m": "eyewitness account", "ts": "0:35", "sec": 35, "s": "Wir haben keine Aufzeichnungen, keine Augenzeugenberichte, keine Namen.", "hl": ["Augenzeugenberichte"], "n": "", "q": null}, {"w": "Spur", "a": "die", "pl": "-en", "t": "noun", "m": "trace, track", "ts": "0:39", "sec": 39, "s": "Keine Ahnung, wie sich ihre Welt anfühlte oder klang. Nur Spuren auf Stein, Knochen und Ton.", "hl": ["Spuren"], "n": "", "q": null}, {"w": "Überrest", "a": "der", "pl": "-e", "t": "noun", "m": "remains, remnant", "ts": "0:48", "sec": 48, "s": "Aber neue Methoden, wie DNA-Sequenzierung, die Datierung antiker Überreste,", "hl": ["Überreste"], "n": "", "q": null}, {"w": "beeindruckend", "a": "", "pl": "", "t": "adjective", "m": "impressive", "ts": "13:17", "sec": 797, "s": "Gesicherte Ernährung ließ die Bevölkerung wachsen. Dörfer wurden beeindruckend groß.", "hl": ["beeindruckend"], "n": "", "q": null}, {"w": "Erkenntnis", "a": "die", "pl": "-se", "t": "noun", "m": "insight, finding", "ts": "1:03", "sec": 63, "s": "Mit neuesten Erkenntnissen, fundierter Spekulation und etwas Fantasie", "hl": ["Erkenntnissen"], "n": "", "q": null}, {"w": "zufällig", "a": "", "pl": "", "t": "adjective", "m": "random, by chance", "ts": "1:22", "sec": 82, "s": "Wir trennen damit unsere Geschichte an einem ziemlich zufälligen Punkt.", "hl": ["zufälligen"], "n": "", "q": null}, {"w": "verzerren", "a": "", "pl": "", "t": "verb", "m": "to distort", "ts": "1:33", "sec": 93, "s": "Dadurch verzerrt sich unser Bild der Vergangenheit.", "hl": ["verzerrt"], "n": "sich verzerren = to become distorted", "q": null}, {"w": "derzeit", "a": "", "pl": "", "t": "adverb", "m": "currently, at present", "ts": "1:42", "sec": 102, "s": "Hier beginnt das Holozän, unser derzeitiges geologisches Zeitalter.", "hl": ["derzeitiges"], "n": "adjective: derzeitig", "q": null}, {"w": "Zeitalter", "a": "das", "pl": "-", "t": "noun", "m": "age, era", "ts": "1:54", "sec": 114, "s": "Das Zeitalter der Menschen bricht an.", "hl": ["Zeitalter"], "n": "", "q": null}, {"w": "anbrechen", "a": "", "pl": "", "t": "verb", "m": "to dawn, to begin (an era, a day)", "ts": "1:54", "sec": 114, "s": "Das Zeitalter der Menschen bricht an.", "hl": ["bricht an"], "n": "separable: bricht … an", "q": null}, {"w": "erscheinen", "a": "", "pl": "", "t": "verb", "m": "to appear, to seem", "ts": "2:15", "sec": 135, "s": "Die Menschen von damals mögen dir unglaublich weit weg erscheinen,", "hl": ["erscheinen"], "n": "", "q": null}, {"w": "hauen", "a": "", "pl": "", "t": "verb", "m": "to hew, to carve (stone); also: to hit", "ts": "3:27", "sec": 207, "s": "Mit Werkzeugen aus Stein und Holz hauen sie Fels zu meterhohen T-förmigen Steinsäulen", "hl": ["hauen"], "n": "", "q": null}, {"w": "merkwürdig", "a": "", "pl": "", "t": "adjective", "m": "strange, odd, peculiar", "ts": "3:32", "sec": 212, "s": "T-förmigen Steinsäulen und schmücken sie mit merkwürdigen Tieren.", "hl": ["merkwürdigen"], "n": "", "q": null}, {"w": "zutiefst", "a": "", "pl": "", "t": "adverb", "m": "deeply, profoundly", "ts": "3:53", "sec": 233, "s": "oder wollten sie nur zutiefst menschlich ihr Innenleben ausdrücken?", "hl": ["zutiefst"], "n": "", "q": null}, {"w": "erstaunlich", "a": "", "pl": "", "t": "adjective", "m": "astonishing, amazing", "ts": "4:29", "sec": 269, "s": "Eine Lawine erstaunlichen Fortschritts kommt ins Rollen und wird immer schneller.", "hl": ["erstaunlichen"], "n": "", "q": null}, {"w": "Fortschritt", "a": "der", "pl": "-e", "t": "noun", "m": "progress", "ts": "4:29", "sec": 269, "s": "Eine Lawine erstaunlichen Fortschritts kommt ins Rollen und wird immer schneller.", "hl": ["Fortschritts"], "n": "", "q": null}, {"w": "üppig", "a": "", "pl": "", "t": "adjective", "m": "lush, abundant, plentiful", "ts": "4:35", "sec": 275, "s": "Über die Jahrtausende haben Menschen gelernt, dass vergrabenes Essen im nächsten Jahr größer und üppiger wiederkommt.", "hl": ["üppiger"], "n": "", "q": null}, {"w": "drumherum", "a": "", "pl": "", "t": "adverb", "m": "around it, all around", "ts": "4:59", "sec": 299, "s": "Die Wiege der Landwirtschaft und drumherum gedeihen feste Siedlungen, Gemeinschaften, Rituale, Glauben.", "hl": ["drumherum"], "n": "colloquial for: darum herum", "q": null}, {"w": "Abhängigkeit", "a": "die", "pl": "-en", "t": "noun", "m": "dependence, dependency", "ts": "", "sec": null, "s": "", "hl": [], "n": "", "q": null}, {"w": "einzeln", "a": "", "pl": "", "t": "adjective", "m": "single, individual, separate", "ts": "", "sec": null, "s": "", "hl": [], "n": "", "q": null}, {"w": "ausdrücken", "a": "", "pl": "", "t": "verb", "m": "to express", "ts": "3:53", "sec": 233, "s": "oder wollten sie nur zutiefst menschlich ihr Innenleben ausdrücken?", "hl": ["ausdrücken"], "n": "separable: Sie drücken ihr Innenleben aus.", "q": null}, {"w": "Grundstein", "a": "der", "pl": "-e", "t": "noun", "m": "foundation stone; den Grundstein legen = to lay the foundation", "ts": "1:57", "sec": 117, "s": "Unsere Vorfahren legen den Grundstein für das heutige Menschsein.", "hl": ["Grundstein"], "n": "", "q": null}, {"w": "heimsuchen", "a": "", "pl": "", "t": "verb", "m": "to strike, to afflict (a disaster)", "ts": "10:36", "sec": 636, "s": "Etwa im Jahr 3800 der Menschheit suchte eine Naturkatastrophe Nordamerika heim.", "hl": ["suchte", "heim"], "n": "separable: suchte … heim", "q": null}, {"w": "Versammlung", "a": "die", "pl": "-en", "t": "noun", "m": "gathering, assembly", "ts": "3:11", "sec": 191, "s": "Versammlung der Geschichte, ein gewaltiges Event für alle.", "hl": ["Versammlung"], "n": "", "q": null}, {"w": "Gemeinschaft", "a": "die", "pl": "-en", "t": "noun", "m": "community", "ts": "4:42", "sec": 282, "s": "Durch das stabile Klima können Gemeinschaften jetzt anfangen,", "hl": ["Gemeinschaften"], "n": "", "q": null}, {"w": "sich zusammenschließen", "a": "", "pl": "", "t": "verb", "m": "to join together, to unite", "ts": "6:35", "sec": 395, "s": "Wir wissen nicht genau, warum Menschen sich in so großer Zahl zusammenschlossen.", "hl": ["sich", "zusammenschlossen"], "n": "separable + reflexive: Sie schließen sich zusammen.", "q": null}, {"w": "Stamm", "a": "der", "pl": "¨-e (Stämme)", "t": "noun", "m": "tribe; also: tree trunk", "ts": "3:06", "sec": 186, "s": "Hunderte Menschen aus Stämmen der ganzen Region treffen sich zur bisher größten", "hl": ["Stämmen"], "n": "", "q": null}, {"w": "Familienbande", "a": "die", "pl": "plural only", "t": "noun", "m": "family ties", "ts": "6:40", "sec": 400, "s": "Mehr Erntehelfer, Familienbande, Feste und Gebete, Handel oder Schutz?", "hl": ["Familienbande"], "n": "", "q": null}, {"w": "sich versöhnen", "a": "", "pl": "", "t": "verb", "m": "to reconcile, to make up", "ts": "10:04", "sec": 604, "s": "Was die Menschen dieser Zeit fühlten, woran sie glaubten, wie sie sich stritten, sich versöhnten, feierten,", "hl": ["sich versöhnten"], "n": "reflexive", "q": null}, {"w": "betrauern", "a": "", "pl": "", "t": "verb", "m": "to mourn", "ts": "10:11", "sec": 611, "s": "mit ihren Kindern spielten und ihre Geliebten betrauerten, davon ist heute kaum etwas übrig.", "hl": ["betrauerten"], "n": "", "q": null}, {"w": "Aufseher", "a": "der", "pl": "-", "t": "noun", "m": "overseer, supervisor", "ts": "5:46", "sec": 346, "s": "Mehr Nahrung bedeutet mehr Menschen, neue Berufe, mehr Handel, die ersten Handwerker, Künstler und Aufseher.", "hl": ["Aufseher"], "n": "", "q": null}, {"w": "niederschreiben", "a": "", "pl": "", "t": "verb", "m": "to write down", "ts": "1:07", "sec": 67, "s": "reisen wir in die Zeit, bevor auch nur ein einziges Wort niedergeschrieben wurde.", "hl": ["niedergeschrieben"], "n": "separable: schreibt … nieder", "q": null}, {"w": "erahnen", "a": "", "pl": "", "t": "verb", "m": "to guess, to sense, to get an idea of", "ts": "0:58", "sec": 58, "s": "lassen uns langsam erahnen, wie diese Welt ausgesehen haben könnte.", "hl": ["erahnen"], "n": "", "q": null}, {"w": "eintauchen", "a": "", "pl": "", "t": "verb", "m": "to dive into, to immerse", "ts": "2:33", "sec": 153, "s": "Tauchen wir ein in diese dunkle Materie der Geschichte am Punkt, als alles begann.", "hl": ["Tauchen", "ein"], "n": "separable: tauchen … ein", "q": null}, {"w": "meißeln", "a": "", "pl": "", "t": "verb", "m": "to chisel", "ts": "4:18", "sec": 258, "s": "Manche meißeln den ganzen Tag, andere sammeln Getreide, backen Brot,", "hl": ["meißeln"], "n": "", "q": null}, {"w": "besänftigen", "a": "", "pl": "", "t": "verb", "m": "to appease, to calm", "ts": "3:48", "sec": 228, "s": "Welche längst verlorenen und vergessenen Götter wollten sie besänftigen", "hl": ["besänftigen"], "n": "", "q": null}, {"w": "verlangen", "a": "", "pl": "", "t": "verb", "m": "to demand, to require", "ts": "4:11", "sec": 251, "s": "Dieser Aufwand brauchte viel Energie und verlangte eine neue Art der Organisation und Spezialisierung.", "hl": ["verlangte"], "n": "", "q": null}, {"w": "ernähren", "a": "", "pl": "", "t": "verb", "m": "to feed, to nourish", "ts": "4:23", "sec": 263, "s": "brauen Bier oder gehen auf die Jagd, um die Erbauer der neuen Welt zu ernähren.", "hl": ["ernähren"], "n": "", "q": null}, {"w": "vergraben", "a": "", "pl": "", "t": "verb", "m": "to bury (an object)", "ts": "4:35", "sec": 275, "s": "Über die Jahrtausende haben Menschen gelernt, dass vergrabenes Essen im nächsten Jahr größer und üppiger wiederkommt.", "hl": ["vergrabenes"], "n": "", "q": null}, {"w": "anbauen", "a": "", "pl": "", "t": "verb", "m": "to grow, to cultivate (plants)", "ts": "4:46", "sec": 286, "s": "Nutzpflanzen gezielter anzubauen, statt sie nur zu sammeln.", "hl": ["anzubauen"], "n": "separable: an·zu·bauen", "q": null}, {"w": "ausreißen", "a": "", "pl": "", "t": "verb", "m": "to pull out, to tear out", "ts": "4:50", "sec": 290, "s": "Den Boden öffnen, unerwünschte Pflanzen ausreißen und Nahrung säen, um in einer fernen Zukunft mehr zu haben.", "hl": ["ausreißen"], "n": "separable: reißt … aus", "q": null}, {"w": "säen", "a": "", "pl": "", "t": "verb", "m": "to sow", "ts": "4:50", "sec": 290, "s": "Den Boden öffnen, unerwünschte Pflanzen ausreißen und Nahrung säen, um in einer fernen Zukunft mehr zu haben.", "hl": ["säen"], "n": "", "q": null}, {"w": "gedeihen", "a": "", "pl": "", "t": "verb", "m": "to thrive, to flourish", "ts": "4:59", "sec": 299, "s": "Die Wiege der Landwirtschaft und drumherum gedeihen feste Siedlungen, Gemeinschaften, Rituale, Glauben.", "hl": ["gedeihen"], "n": "", "q": null}, {"w": "pflegen", "a": "", "pl": "", "t": "verb", "m": "to cultivate, to maintain (a way of life); to care for", "ts": "5:24", "sec": 324, "s": "Die Menschen von Taş Tepe, wie wir sie nennen, pflegen eine ganz neue Art zu leben und die breitet sich langsam aus.", "hl": ["pflegen"], "n": "", "q": null}, {"w": "sich ausbreiten", "a": "", "pl": "", "t": "verb", "m": "to spread (itself)", "ts": "5:24", "sec": 324, "s": "Die Menschen von Taş Tepe, wie wir sie nennen, pflegen eine ganz neue Art zu leben und die breitet sich langsam aus.", "hl": ["breitet sich", "aus"], "n": "separable + reflexive", "q": null}, {"w": "ehren", "a": "", "pl": "", "t": "verb", "m": "to honour", "ts": "7:50", "sec": 470, "s": "Faszinierend ist, wie sie ihre Toten ehrten.", "hl": ["ehrten"], "n": "", "q": null}, {"w": "begraben", "a": "", "pl": "", "t": "verb", "m": "to bury (the dead)", "ts": "7:53", "sec": 473, "s": "Starb ein Familienmitglied, wurde es tief unter dem eigenen Zuhause begraben.", "hl": ["begraben"], "n": "", "q": null}, {"w": "gedenken", "a": "", "pl": "", "t": "verb", "m": "to commemorate, to remember (+ Genitiv)", "ts": "8:11", "sec": 491, "s": "Aber wozu all das? Vielleicht, um der eigenen Familie zu gedenken", "hl": ["gedenken"], "n": "", "q": null}, {"w": "angreifen", "a": "", "pl": "", "t": "verb", "m": "to attack", "ts": "9:49", "sec": 589, "s": "Die erste Belagerung, eine Kultur, die eine andere angreift.", "hl": ["angreift"], "n": "separable: greift … an", "q": null}, {"w": "verteidigen", "a": "", "pl": "", "t": "verb", "m": "to defend", "ts": "9:41", "sec": 581, "s": "Dörfer und Städte mussten sich ständig verteidigen.", "hl": ["verteidigen"], "n": "", "q": null}, {"w": "sich anpassen", "a": "", "pl": "", "t": "verb", "m": "to adapt", "ts": "11:43", "sec": 703, "s": "Aber die Menschen passten sich an und fanden neue Wege zu überleben.", "hl": ["passten sich an"], "n": "separable + reflexive: passten sich an", "q": null}, {"w": "überleben", "a": "", "pl": "", "t": "verb", "m": "to survive", "ts": "11:43", "sec": 703, "s": "Aber die Menschen passten sich an und fanden neue Wege zu überleben.", "hl": ["überleben"], "n": "not separable", "q": null}, {"w": "umleiten", "a": "", "pl": "", "t": "verb", "m": "to divert, to redirect", "ts": "12:21", "sec": 741, "s": "Über Generationen leiteten die Menschen Flüsse um, gruben Kanäle, verteilten", "hl": ["leiteten", "um"], "n": "separable: leiteten … um", "q": null}, {"w": "einlagern", "a": "", "pl": "", "t": "verb", "m": "to store", "ts": "12:26", "sec": 746, "s": "Wasser auf den Feldern und lagerten die Getreideernte ein.", "hl": ["lagerten", "ein"], "n": "separable: lagerten … ein", "q": null}, {"w": "beschleunigen", "a": "", "pl": "", "t": "verb", "m": "to accelerate, to speed up", "ts": "13:12", "sec": 792, "s": "beschleunigt sich der Fortschritt und damit unsere Erzählung.", "hl": ["beschleunigt"], "n": "", "q": null}, {"w": "bestehen", "a": "", "pl": "", "t": "verb", "m": "to pass (a test); also: to exist", "ts": "12:57", "sec": 777, "s": "Bauerngemeinschaften hatten ihre erste Bewährungsprobe bestanden.", "hl": ["bestanden"], "n": "", "q": null}, {"w": "ebnen", "a": "", "pl": "", "t": "verb", "m": "to level, to pave (the way)", "ts": "15:07", "sec": 907, "s": "All die Leben, Erfahrungen und Errungenschaften, die den Weg für uns heute geebnet haben.", "hl": ["geebnet"], "n": "den Weg ebnen = to pave the way", "q": null}, {"w": "würdigen", "a": "", "pl": "", "t": "verb", "m": "to honour, to appreciate", "ts": "2:28", "sec": 148, "s": "der die gesamte Menschheitsgeschichte würdigt. Mehr dazu am Ende des Videos.", "hl": ["würdigt"], "n": "", "q": null}, {"w": "unsichtbar", "a": "", "pl": "", "t": "adjective", "m": "invisible", "ts": "0:06", "sec": 6, "s": "Ein Großteil ist da unsichtbar, wie dunkle Materie.", "hl": ["unsichtbar"], "n": "", "q": null}, {"w": "Aufwand", "a": "der", "pl": "no plural", "t": "noun", "m": "effort, expense", "ts": "4:11", "sec": 251, "s": "Dieser Aufwand brauchte viel Energie und verlangte eine neue Art der Organisation und Spezialisierung.", "hl": ["Aufwand"], "n": "", "q": null}, {"w": "unerwünscht", "a": "", "pl": "", "t": "adjective", "m": "unwanted", "ts": "4:50", "sec": 290, "s": "Den Boden öffnen, unerwünschte Pflanzen ausreißen und Nahrung säen, um in einer fernen Zukunft mehr zu haben.", "hl": ["unerwünschte"], "n": "", "q": null}, {"w": "entdecken", "a": "", "pl": "", "t": "verb", "m": "to discover", "ts": "5:32", "sec": 332, "s": "Es entstehen weitere Siedlungen und weitere monumentale Bauten, etwa Göbekli Tepe, die größte bisher entdeckte Anlage.", "hl": ["entdeckte"], "n": "", "q": null}, {"w": "Erfolg", "a": "der", "pl": "-e", "t": "noun", "m": "success", "ts": "6:12", "sec": 372, "s": "Manche hatten Erfolg, andere nicht. Alte Handelsnetze werden immer dichter.", "hl": ["Erfolg"], "n": "", "q": null}, {"w": "ausklügeln", "a": "", "pl": "", "t": "verb", "m": "to work out cleverly; ausgeklügelt = sophisticated", "ts": "6:32", "sec": 392, "s": "Die Dörfer werden immer größer und ausgeklügelter.", "hl": ["ausgeklügelter"], "n": "separable", "q": null}, {"w": "Lebensweise", "a": "die", "pl": "-n", "t": "noun", "m": "way of life", "ts": "6:57", "sec": 417, "s": "Ein Dorf mit einzigartiger Architektur und Lebensweise. Es gibt keine Straßen.", "hl": ["Lebensweise"], "n": "", "q": null}, {"w": "Ziege", "a": "die", "pl": "-n", "t": "noun", "m": "goat", "ts": "7:11", "sec": 431, "s": "Rundherum Weideland, wilde Ziegen und Schafe, die Anfänge der Viehzucht.", "hl": ["Ziegen"], "n": "", "q": [0, 0]}, {"w": "Schaf", "a": "das", "pl": "-e", "t": "noun", "m": "sheep", "ts": "7:11", "sec": 431, "s": "Rundherum Weideland, wilde Ziegen und Schafe, die Anfänge der Viehzucht.", "hl": ["Schafe"], "n": "", "q": [0, 0]}, {"w": "auffallen", "a": "", "pl": "", "t": "verb", "m": "to stand out, to be noticeable", "ts": "7:20", "sec": 440, "s": "von Tieren und Stierköpfe aus Mörtel, auffallend ockerrot bemalt.", "hl": ["auffallend"], "n": "separable; auffallend = strikingly", "q": null}, {"w": "bewundern", "a": "", "pl": "", "t": "verb", "m": "to admire", "ts": "7:31", "sec": 451, "s": "Oder schon unsere Vorfahren bewunderten einfach die weibliche Form.", "hl": ["bewunderten"], "n": "", "q": null}, {"w": "unheimlich", "a": "", "pl": "", "t": "adjective", "m": "eerie, uncanny; (adv.) incredibly", "ts": "7:34", "sec": 454, "s": "Wir wissen es nicht. Das Leben in diesen Häusern wirkt unheimlich vertraut.", "hl": ["unheimlich"], "n": "", "q": null}, {"w": "vertrauen", "a": "", "pl": "", "t": "verb", "m": "to trust; vertraut = familiar", "ts": "7:34", "sec": 454, "s": "Wir wissen es nicht. Das Leben in diesen Häusern wirkt unheimlich vertraut.", "hl": ["vertraut"], "n": "in the video: vertraut (familiar)", "q": null}, {"w": "schimpfen", "a": "", "pl": "", "t": "verb", "m": "to scold, to grumble", "ts": "7:45", "sec": 465, "s": "schimpften laute Nachbarn oder feierten, weil jemand einen Leoparden besiegte.", "hl": ["schimpften"], "n": "", "q": null}, {"w": "Vorherrschaft", "a": "die", "pl": "no plural", "t": "noun", "m": "dominance, supremacy", "ts": "8:25", "sec": 505, "s": "Vom Getreide zu Krieg und Vorherrschaft.", "hl": ["Vorherrschaft"], "n": "", "q": null}, {"w": "entstehen", "a": "", "pl": "", "t": "verb", "m": "to arise, to come into being", "ts": "6:46", "sec": 406, "s": "Aber es entstanden die bisher größten Gemeinschaften der Menschheit.", "hl": ["entstanden"], "n": "", "q": null}, {"w": "Verletzung", "a": "die", "pl": "-en", "t": "noun", "m": "injury", "ts": "9:09", "sec": 549, "s": "Es gibt Skelette mit Verletzungen durch Pfeile, Keulen und andere Waffen.", "hl": ["Verletzungen"], "n": "", "q": null}, {"w": "aufhäufen", "a": "", "pl": "", "t": "verb", "m": "to pile up, to heap up", "ts": "9:14", "sec": 554, "s": "Schreckliche Massengräber, aufgehäufte Körper, teils noch mit Pfeilspitzen in den Knochen.", "hl": ["aufgehäufte"], "n": "separable", "q": null}, {"w": "Pfeil", "a": "der", "pl": "-e", "t": "noun", "m": "arrow", "ts": "9:09", "sec": 549, "s": "Es gibt Skelette mit Verletzungen durch Pfeile, Keulen und andere Waffen.", "hl": ["Pfeile"], "n": "", "q": null}, {"w": "erschlagen", "a": "", "pl": "", "t": "verb", "m": "to slay, to kill (by a blow)", "ts": "9:20", "sec": 560, "s": "Gräber voller erschlagener Männer, andere mit ganzen Familien.", "hl": ["erschlagener"], "n": "", "q": null}, {"w": "Herausforderung", "a": "die", "pl": "-en", "t": "noun", "m": "challenge", "ts": "9:33", "sec": 573, "s": "Immer größere Siedlungen brachten auch neue Herausforderungen.", "hl": ["Herausforderungen"], "n": "", "q": null}, {"w": "schlichten", "a": "", "pl": "", "t": "verb", "m": "to settle, to mediate (a dispute)", "ts": "9:36", "sec": 576, "s": "Essen lagern, Ressourcen verwalten, soziale Konflikte schlichten.", "hl": ["schlichten"], "n": "", "q": null}, {"w": "Widerstand", "a": "der", "pl": "¨-e (Widerstände)", "t": "noun", "m": "resistance", "ts": "9:53", "sec": 593, "s": "Widerstand, heldenhafte Siege, schreckliche Niederlagen.", "hl": ["Widerstand"], "n": "", "q": null}, {"w": "Niederlage", "a": "die", "pl": "-n", "t": "noun", "m": "defeat", "ts": "9:53", "sec": 593, "s": "Widerstand, heldenhafte Siege, schreckliche Niederlagen.", "hl": ["Niederlagen"], "n": "", "q": null}, {"w": "übrig", "a": "", "pl": "", "t": "adjective", "m": "left over, remaining", "ts": "10:11", "sec": 611, "s": "mit ihren Kindern spielten und ihre Geliebten betrauerten, davon ist heute kaum etwas übrig.", "hl": ["übrig"], "n": "", "q": null}, {"w": "ausbreiten", "a": "", "pl": "", "t": "verb", "m": "to spread (out)", "ts": "10:18", "sec": 618, "s": "Vor etwa 8000 Jahren hatten sich Bauerngemeinschaften über Südwestasien und nach Europa ausgebreitet.", "hl": ["ausgebreitet"], "n": "separable", "q": null}, {"w": "schmelzen", "a": "", "pl": "", "t": "verb", "m": "to melt", "ts": "10:56", "sec": 656, "s": "Eis bei steigenden Temperaturen, tja, natürlich schmolz der Damm und brach.", "hl": ["schmolz"], "n": "Präteritum: schmolz", "q": null}, {"w": "Niederschlag", "a": "der", "pl": "¨-e (Niederschläge)", "t": "noun", "m": "precipitation, rainfall", "ts": "11:33", "sec": 693, "s": "Tausende Jahre lang hatten Menschen sich für den Ackerbau auf vorhersehbare Niederschläge verlassen.", "hl": ["Niederschläge"], "n": "", "q": null}, {"w": "vorhersehbar", "a": "", "pl": "", "t": "adjective", "m": "predictable", "ts": "11:33", "sec": 693, "s": "Tausende Jahre lang hatten Menschen sich für den Ackerbau auf vorhersehbare Niederschläge verlassen.", "hl": ["vorhersehbare"], "n": "", "q": null}, {"w": "folgenreich", "a": "", "pl": "", "t": "adjective", "m": "momentous, far-reaching", "ts": "12:07", "sec": 727, "s": "Einige der folgenreichsten Wanderungen führten ins Niltal.", "hl": ["folgenreichsten"], "n": "", "q": null}, {"w": "langfristig", "a": "", "pl": "", "t": "adjective", "m": "long-term", "ts": "12:34", "sec": 754, "s": "Langfristig machte es sie zum reichsten Volk ihrer Zeit.", "hl": ["Langfristig"], "n": "", "q": null}, {"w": "Überfluss", "a": "der", "pl": "no plural", "t": "noun", "m": "abundance, surplus", "ts": "12:38", "sec": 758, "s": "Der Überfluss führte zu einem Bevölkerungsboom, der viel später zu den ersten Stadtstaaten führte.", "hl": ["Überfluss"], "n": "", "q": null}, {"w": "Durchhaltevermögen", "a": "das", "pl": "no plural", "t": "noun", "m": "perseverance, stamina", "ts": "12:45", "sec": 765, "s": "Eine dramatische Zeit voller Leid, aber auch Hoffnung und Durchhaltevermögen.", "hl": ["Durchhaltevermögen"], "n": "", "q": null}, {"w": "Schicht", "a": "die", "pl": "-en", "t": "noun", "m": "(social) class, layer", "ts": "14:07", "sec": 847, "s": "Ein Dorf kann auf Gedächtnis bauen, eine Stadt nicht. Eine neue Schicht entsteht, Verwalter.", "hl": ["Schicht"], "n": "", "q": null}, {"w": "eintreiben", "a": "", "pl": "", "t": "verb", "m": "to collect (taxes, money)", "ts": "14:13", "sec": 853, "s": "Sie zählen Getreide, verteilen Ressourcen, treiben Steuern ein, die ihre Städte wachsen lassen.", "hl": ["treiben", "ein"], "n": "separable: treiben … ein", "q": null}, {"w": "Errungenschaft", "a": "die", "pl": "-en", "t": "noun", "m": "achievement", "ts": "15:07", "sec": 907, "s": "All die Leben, Erfahrungen und Errungenschaften, die den Weg für uns heute geebnet haben.", "hl": ["Errungenschaften"], "n": "", "q": null}];
+// Optional: paste the "Publish to web" CSV links of your Google Sheet tabs here
+// (File > Share > Publish to web > choose the tab > CSV). Leave empty to use only the words built into this page.
+const CSV_WORDS_URL = "";
+const CSV_TRANSCRIPT_URL = "";
+const CACHE = "steinzeit-cards-sheet-v1";
+let WORDS = SNAPSHOT;
+let lastSync = null;
+try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c && Array.isArray(c.words) && c.words.length){ WORDS = c.words; lastSync = c.at; } } catch(e) {}
+const VIDEO = "https://www.youtube.com/watch?v=HPjZDlQexeY";
+const KEY = "steinzeit-cards-v1";
+const TYPE_LABEL = {noun:"noun", verb:"verb", adjective:"adjective", adverb:"adverb"};
+
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch(e) { saved = {}; }
+const marks = saved.marks || {};
+let front = saved.front || "de";
+let touchX = 0, touchY = 0, swiped = false;
+let deck = [], idx = 0, flipped = false, shuffled = false, orderSeed = WORDS.map((_,i)=>i);
+
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify({marks, front})); } catch(e) {} }
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function full(w){ return w.a ? `<span class="art ${w.a}">${w.a}</span> ${esc(w.w)}` : esc(w.w); }
+function typeGroup(w){ return w.t==="noun"?"noun":w.t==="verb"?"verb":"adj"; }
+
+function highlight(w){
+  let s = esc(w.s);
+  (w.hl||[]).forEach(p => { const e = esc(p); s = s.split(e).join(`<mark>${e}</mark>`); });
+  return s;
+}
+
+function buildDeck(keepWord){
+  const ft = document.getElementById("ftype").value, fs = document.getElementById("fstatus").value;
+  deck = orderSeed.filter(i => {
+    const w = WORDS[i], m = marks[w.w];
+    if (ft !== "all" && typeGroup(w) !== ft) return false;
+    if (fs === "new" && m) return false;
+    if (fs === "again" && m !== "again") return false;
+    if (fs === "know" && m !== "know") return false;
+    if (fs === "todo" && m === "know") return false;
+    return true;
+  });
+  if (keepWord){ const j = deck.findIndex(i => WORDS[i].w === keepWord); idx = j >= 0 ? j : Math.min(idx, Math.max(deck.length-1,0)); }
+  else idx = 0;
+  flipped = false; render();
+}
+
+function frontHTML(w){
+  if (front === "de"){
+    return `<span class="main"><span class="tag">${TYPE_LABEL[w.t]||w.t}</span>
+      <span class="word">${full(w)}${w.isNew?'<span class="new-badge">new</span>':""}</span>
+      ${w.pl ? `<span class="plural">plural: ${esc(w.pl)}</span>` : ""}</span>
+      <span class="flipnote">What does it mean? Tap to check.</span>`;
+  }
+  return `<span class="main"><span class="tag">${TYPE_LABEL[w.t]||w.t}</span>
+    <span class="meaning-big">${w.m ? esc(w.m) : "(meaning not filled in yet: “"+esc(w.w)+"”)"}</span></span>
+    <span class="flipnote">What is the German word${w.t==="noun"?" (with article)":""}? Tap to check.</span>`;
+}
+function backHTML(w){
+  const q = w.q ? `<span class="qstat">Quiz so far (from your sheet): ${w.q[0]} right · ${w.q[1]} wrong</span>` : "";
+  const quote = w.s
+    ? `<span class="quote">„${highlight(w)}“<span class="src"><span>From the video${w.ts ? ", "+esc(w.ts) : ""}${w.auto ? " (found automatically)" : ""}</span>${w.sec!=null ? `<a href="${VIDEO}&t=${w.sec}s" target="_blank" rel="noopener">Watch at ${esc(w.ts)} ↗</a>` : ""}</span></span>`
+    : `<span class="noquote">${w.isNew ? "No sentence from the video found for this word yet." : "This word is not in the video transcript."}</span>`;
+  return `<span class="tag">${TYPE_LABEL[w.t]||w.t}</span>
+    <span class="h2">${full(w)}</span>
+    <span class="meta">${w.pl ? "plural: "+esc(w.pl) : ""}</span>
+    <span class="m">${w.m ? esc(w.m) : "Meaning not filled in yet. Ask your agent: “fill in the article and meaning for my new words”."}</span>
+    ${w.n ? `<span class="note">${esc(w.n)}</span>` : ""}
+    ${quote}${q}`;
+}
+
+function render(){
+  const host = document.getElementById("cardHost");
+  const n = WORDS.length, nk = WORDS.filter(w=>marks[w.w]==="know").length, na = WORDS.filter(w=>marks[w.w]==="again").length;
+  document.getElementById("total").textContent = n;
+  document.getElementById("nk").textContent = nk;
+  document.getElementById("na").textContent = na;
+  document.getElementById("nn").textContent = n - nk - na;
+  document.getElementById("bk").style.width = (nk/n*100)+"%";
+  document.getElementById("ba").style.width = (na/n*100)+"%";
+  document.getElementById("frontDe").setAttribute("aria-pressed", front==="de");
+  document.getElementById("frontEn").setAttribute("aria-pressed", front==="en");
+  document.getElementById("order").hidden = !shuffled;
+
+  const cur = deck.length ? WORDS[deck[idx]] : null;
+  if (!cur){
+    host.innerHTML = `<div class="empty">No cards match this filter.<br>Choose “All cards” or another word type.</div>`;
+    document.getElementById("pos").textContent = "0 cards";
+  } else {
+    const m = marks[cur.w] || "";
+    host.innerHTML = `<button type="button" class="card${flipped?" flipped":""}" id="card" aria-label="Flashcard, ${flipped?"back":"front"} side. Press to flip.">
+      <span class="inner">
+        <span class="face front"><span class="edge ${m}"></span>${frontHTML(cur)}</span>
+        <span class="face back"><span class="edge ${m}"></span>${backHTML(cur)}</span>
+      </span></button>`;
+    const cardEl = document.getElementById("card");
+    cardEl.addEventListener("click", e => { if (e.target.closest("a")) return; if (swiped){ swiped = false; return; } flip(); });
+    cardEl.addEventListener("touchstart", e => { const t0 = e.changedTouches[0]; touchX = t0.clientX; touchY = t0.clientY; swiped = false; }, {passive:true});
+    cardEl.addEventListener("touchend", e => { const t1 = e.changedTouches[0]; const dx = t1.clientX - touchX, dy = t1.clientY - touchY;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5){ swiped = true; move(dx < 0 ? 1 : -1); } }, {passive:true});
+    document.getElementById("pos").textContent = `Card ${idx+1} of ${deck.length}`;
+    document.getElementById("markAgain").setAttribute("aria-pressed", m==="again");
+  }
+  ["prev","next","markAgain","markKnow"].forEach(id => document.getElementById(id).disabled = !cur);
+
+  const chips = document.getElementById("chips");
+  chips.innerHTML = WORDS.map((w,i) => `<button type="button" class="chip ${marks[w.w]||""}${cur && cur===w ? " cur":""}" data-i="${i}">${w.a ? w.a+" " : ""}${esc(w.w)}</button>`).join("");
+}
+
+function flip(){ flipped = !flipped; const c = document.getElementById("card"); if (c){ c.classList.toggle("flipped", flipped); c.setAttribute("aria-label", `Flashcard, ${flipped?"back":"front"} side. Press to flip.`); } }
+function move(d){ if (!deck.length) return; idx = (idx + d + deck.length) % deck.length; flipped = false; render(); }
+function mark(v){
+  if (!deck.length) return;
+  const w = WORDS[deck[idx]];
+  if (marks[w.w] === v && v === "again") delete marks[w.w]; else marks[w.w] = v;
+  persist();
+  const fs = document.getElementById("fstatus").value;
+  if (fs === "all"){ move(1); }
+  else { const keep = idx; buildDeck(null); idx = Math.min(keep, Math.max(deck.length-1,0)); flipped=false; render(); }
+}
+
+document.getElementById("frontDe").onclick = () => { front="de"; persist(); flipped=false; render(); };
+document.getElementById("frontEn").onclick = () => { front="en"; persist(); flipped=false; render(); };
+document.getElementById("ftype").onchange = () => buildDeck(null);
+document.getElementById("fstatus").onchange = () => buildDeck(null);
+document.getElementById("shuffle").onclick = () => {
+  for (let i = orderSeed.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [orderSeed[i],orderSeed[j]]=[orderSeed[j],orderSeed[i]]; }
+  shuffled = true; buildDeck(null);
+};
+document.getElementById("order").onclick = () => { orderSeed = WORDS.map((_,i)=>i); shuffled=false; buildDeck(null); };
+const resetBtn = document.getElementById("reset");
+resetBtn.onclick = () => {
+  if (resetBtn.dataset.confirm !== "1"){ resetBtn.dataset.confirm="1"; resetBtn.textContent="Click again to reset"; setTimeout(()=>{ resetBtn.dataset.confirm=""; resetBtn.textContent="Reset marks"; }, 3000); return; }
+  Object.keys(marks).forEach(k => delete marks[k]); persist(); resetBtn.dataset.confirm=""; resetBtn.textContent="Reset marks"; buildDeck(null);
+};
+document.getElementById("prev").onclick = () => move(-1);
+document.getElementById("next").onclick = () => move(1);
+document.getElementById("markAgain").onclick = () => mark("again");
+document.getElementById("markKnow").onclick = () => mark("know");
+document.getElementById("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  const i = +b.dataset.i;
+  let j = deck.indexOf(i);
+  if (j < 0){ document.getElementById("ftype").value="all"; document.getElementById("fstatus").value="all"; buildDeck(null); j = deck.indexOf(i); }
+  idx = j; flipped = false; render();
+  document.querySelector(".stage").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
+});
+document.addEventListener("keydown", e => {
+  if (e.target.matches("select, input, textarea")) return;
+  if (e.key === " " || e.key === "Enter"){ if (e.target.closest(".chip, .btn, .seg button, .card, a")) return; e.preventDefault(); flip(); }
+  else if (e.key === "ArrowRight") move(1);
+  else if (e.key === "ArrowLeft") move(-1);
+  else if (e.key === "1") mark("again");
+  else if (e.key === "2") mark("know");
+});
+function syncMsg(text, err){ const m = document.getElementById("syncMsg"); m.textContent = text; m.classList.toggle("err", !!err); }
+function showSyncState(){
+  if (lastSync) syncMsg("Last updated from your sheet: " + new Date(lastSync).toLocaleString());
+}
+function norm(s){ return String(s ?? "").trim().replace(/,+$/,"").toLowerCase(); }
+function guessType(word, article){
+  const w = String(word).trim();
+  if (article) return "noun";
+  if (/^sich\s/i.test(w)) return "verb";
+  if (/^[A-ZÄÖÜ]/.test(w)) return "noun";
+  if (/(en|ern|eln)$/.test(w)) return "verb";
+  return "adjective";
+}
+function tsToSec(ts){ const s = String(ts).trim(); let m; if ((m = s.match(/^(\d+):(\d{2})$/))) return (+m[1])*60 + (+m[2]); if ((m = s.match(/^(\d+)s$/))) return +m[1]; return null; }
+function fmtTs(sec){ return Math.floor(sec/60) + ":" + String(sec%60).padStart(2,"0"); }
+function findInTranscript(word, lines){
+  const base = norm(word).replace(/^sich\s+/, "");
+  if (base.length < 3) return null;
+  const stem = base.length > 6 ? base.slice(0, base.length - 2) : base;
+  for (const key of [base, stem]){
+    const hit = lines.find(l => String(l.Text || "").toLowerCase().includes(key));
+    if (hit){
+      const sec = tsToSec(hit.Line);
+      const text = String(hit.Text);
+      const i = text.toLowerCase().indexOf(key);
+      let end = i + key.length; while (end < text.length && /[\p{L}]/u.test(text[end])) end++;
+      let start = i; while (start > 0 && /[\p{L}]/u.test(text[start-1])) start--;
+      return { s: text, sec, ts: sec != null ? fmtTs(sec) : String(hit.Line), hl: [text.slice(start, end)] };
+    }
+  }
+  return null;
+}
+function parseCSV(text){
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ","){ row.push(cell); cell = ""; }
+    else if (c === "\n"){ row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell !== "" || row.length){ row.push(cell); rows.push(row); }
+  const head = (rows.shift() || []).map(h => h.trim());
+  return rows.filter(r => r.some(x => x.trim())).map(r => Object.fromEntries(head.map((h,i) => [h, r[i] ?? ""])));
+}
+async function updateFromSheet(){
+  const btn = document.getElementById("update");
+  btn.disabled = true; syncMsg("Reading your Google Sheet…");
+  try {
+    const get = async url => { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error("HTTP " + r.status); return parseCSV(await r.text()); };
+    const rows = (await get(CSV_WORDS_URL)).filter(r => String(r.word || "").trim());
+    if (!rows.length || !("word" in rows[0])){ syncMsg("The words link has no column called “word”. Nothing changed.", true); return; }
+    let lines = [];
+    if (CSV_TRANSCRIPT_URL){ try { lines = await get(CSV_TRANSCRIPT_URL); } catch(e) {} }
+    const byKey = new Map(SNAPSHOT.map(w => [norm(w.w), w]));
+    let added = 0;
+    const merged = rows.map(r => {
+      const word = String(r.word).trim().replace(/,+$/,"");
+      const base = byKey.get(norm(word));
+      const qc = String(r.quiz_correct ?? "").trim() === "" ? null : Number(r.quiz_correct), qw = String(r.quiz_wrong ?? "").trim() === "" ? null : Number(r.quiz_wrong);
+      const q = (qc != null || qw != null) ? [qc || 0, qw || 0] : null;
+      const article = String(r.article || "").trim().toLowerCase();
+      const art = ["der","die","das"].includes(article) ? article : "";
+      if (base){
+        return Object.assign({}, base, { w: word, a: art || base.a, m: String(r.meaning || "").trim() || base.m, s: String(r.sentence || "").trim() || base.s, q });
+      }
+      added++;
+      const found = String(r.sentence || "").trim() ? { s: String(r.sentence).trim(), sec: null, ts: "", hl: [word] } : findInTranscript(word, lines);
+      return { w: word, a: art, pl: "", t: guessType(word, art), m: String(r.meaning || "").trim(), n: "",
+        s: found ? found.s : "", ts: found ? found.ts : "", sec: found ? found.sec : null, hl: found ? found.hl : [],
+        auto: !!(found && found.sec != null), q, isNew: true };
+    });
+    const removed = WORDS.filter(w => !rows.some(r => norm(r.word) === norm(w.w))).length;
+    WORDS = merged; lastSync = Date.now();
+    try { localStorage.setItem(CACHE, JSON.stringify({ at: lastSync, words: WORDS })); } catch(e) {}
+    orderSeed = WORDS.map((_,i)=>i); shuffled = false; buildDeck(null);
+    syncMsg(`Updated: ${WORDS.length} words` + (added ? `, ${added} new` : "") + (removed ? `, ${removed} removed` : "") + ".");
+  } catch (e) {
+    syncMsg("Could not read your sheet (" + (e && e.message || "no connection") + "). The cards are unchanged.", true);
+  } finally { btn.disabled = false; }
+}
+document.getElementById("update").onclick = updateFromSheet;
+if (!CSV_WORDS_URL) document.getElementById("update").hidden = true;
+showSyncState();
+if (matchMedia("(max-width:600px)").matches) document.getElementById("opts").open = false;
+if ("serviceWorker" in navigator && location.protocol === "https:"){ navigator.serviceWorker.register("sw.js").catch(() => {}); }
+buildDeck(null);
+</script>
+</body>
+</html>
